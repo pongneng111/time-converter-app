@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Master | Logic Converter</title>
+    <style>
+        /* --- CSS: Modern UI & Layout --- */
+        :root {
+            --primary: #6366f1;
+            --secondary: #94a3b8;
+            --success: #10b981;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.8rem;
+            margin-bottom: 2rem;
+            color: var(--primary);
+            letter-spacing: -0.025em;
+        }
+
+        /* Input Rows */
+        #input-container { margin-bottom: 1.5rem; }
+
+        .input-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 12px;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        input, select {
+            padding: 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 1rem;
+            background: #fff;
+            transition: all 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        input[type="number"] { flex: 2; }
+        select { flex: 1; cursor: pointer; }
+
+        /* Action Buttons */
+        .btn-stack { display: flex; flex-direction: column; gap: 10px; }
+
+        button {
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .btn-add { background: #eff6ff; color: var(--primary); }
+        .btn-calc { background: var(--primary); color: white; }
+        .btn-reset { background: transparent; color: var(--secondary); text-decoration: underline; font-size: 0.9rem; }
+
+        button:hover { opacity: 0.9; }
+        button:active { transform: scale(0.98); }
+
+        /* Results Display */
+        .result-container {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: #f1f5f9;
+            border-radius: 16px;
+            display: none;
+        }
+
+        .steps-header { font-weight: 700; margin-bottom: 10px; font-size: 0.9rem; text-transform: uppercase; color: var(--secondary); }
+        .steps-list { font-size: 0.9rem; line-height: 1.6; color: #475569; margin-bottom: 1.5rem; }
+
+        .total-display {
+            text-align: center;
+            border-top: 1px solid #e2e8f0;
+            padding: 1.5rem 0;
+        }
+
+        .total-label { font-size: 0.9rem; color: var(--secondary); }
+        .total-value { display: block; font-size: 2.8rem; font-weight: 800; color: var(--success); margin: 5px 0; }
+
+        .reverse-summary {
+            background: white;
+            padding: 1rem;
+            border-radius: 12px;
+            text-align: center;
+            font-weight: 700;
+            color: var(--primary);
+            border: 1px solid #e2e8f0;
+        }
+
+        /* Mobile Friendly */
+        @media (max-width: 500px) {
+            .input-row { flex-direction: column; }
+            input, select { width: 100%; box-sizing: border-box; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>Time Master</h1>
+
+    <div id="input-container">
+        <div class="input-row">
+            <input type="number" class="time-val" placeholder="Value" min="0">
+            <select class="time-unit">
+                <option value="year">Year(s)</option>
+                <option value="month">Month(s)</option>
+                <option value="day">Day(s)</option>
+                <option value="hour">Hour(s)</option>
+                <option value="minute">Minute(s)</option>
+                <option value="second" selected>Second(s)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="btn-stack">
+        <button class="btn-add" onclick="addNewRow()">+ Add Row</button>
+        <button class="btn-calc" onclick="calculate()">Calculate Now</button>
+        <button class="btn-reset" onclick="resetForm()">Reset</button>
+    </div>
+
+    <div id="result-area" class="result-container">
+        <div class="steps-header">Calculation Steps</div>
+        <div id="step-log" class="steps-list"></div>
+        
+        <div class="total-display">
+            <span class="total-label">TOTAL SECONDS</span>
+            <span id="counter" class="total-value">0</span>
+        </div>
+
+        <div id="reverse-display" class="reverse-summary"></div>
+    </div>
+</div>
+
+<script>
+    /* --- JavaScript Logic --- */
+
+    // Constants for conversion (1 Year = 365 Days)
+    const SECONDS = {
+        year: 365 * 24 * 60 * 60,
+        month: 30 * 24 * 60 * 60,
+        day: 24 * 60 * 60,
+        hour: 60 * 60,
+        minute: 60,
+        second: 1
+    };
+
+    function addNewRow() {
+        const container = document.getElementById('input-container');
+        const row = document.createElement('div');
+        row.className = 'input-row';
+        row.innerHTML = `
+            <input type="number" class="time-val" placeholder="Value" min="0">
+            <select class="time-unit">
+                <option value="year">Year(s)</option>
+                <option value="month">Month(s)</option>
+                <option value="day">Day(s)</option>
+                <option value="hour">Hour(s)</option>
+                <option value="minute">Minute(s)</option>
+                <option value="second" selected>Second(s)</option>
+            </select>
+        `;
+        container.appendChild(row);
+    }
+
+    function calculate() {
+        const vals = document.querySelectorAll('.time-val');
+        const units = document.querySelectorAll('.time-unit');
+        
+        let totalSum = 0;
+        let logHtml = "";
+
+        vals.forEach((input, i) => {
+            let num = parseFloat(input.value) || 0;
+            if (num < 0) num = 0;
+
+            const unitType = units[i].value;
+            const multiplier = SECONDS[unitType];
+            const result = num * multiplier;
+
+            totalSum += result;
+
+            // Build formula string for UI
+            if (num > 0) {
+                let formula = unitType === 'second' ? `${num}s` : `${num} ${unitType}(s) × ${multiplier.toLocaleString()}`;
+                logHtml += `• ${formula} = <strong>${result.toLocaleString()}</strong> seconds<br>`;
+            }
+        });
+
+        // Show result section
+        document.getElementById('result-area').style.display = 'block';
+        document.getElementById('step-log').innerHTML = logHtml || "No values entered.";
+
+        // Trigger Number Animation
+        animateValue("counter", 0, totalSum, 1500);
+
+        // Perform Reverse Conversion
+        displayReverse(totalSum);
+    }
+
+    // Number Ticking Animation
+    function animateValue(id, start, end, duration) {
+        const obj = document.getElementById(id);
+        let startTimestamp = null;
+        const step = (timestamp) => {
+            if (!startTimestamp) startTimestamp = timestamp;
+            const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+            obj.innerHTML = Math.floor(progress * (end - start) + start).toLocaleString();
+            if (progress < 1) {
+                window.requestAnimationFrame(step);
+            }
+        };
+        window.requestAnimationFrame(step);
+    }
+
+    // Reverse Conversion Logic (Seconds -> Y:D:H:M:S)
+    function displayReverse(total) {
+        let remaining = total;
+        
+        const years = Math.floor(remaining / SECONDS.year);
+        remaining %= SECONDS.year;
+
+        const days = Math.floor(remaining / SECONDS.day);
+        remaining %= SECONDS.day;
+
+        const hours = Math.floor(remaining / SECONDS.hour);
+        remaining %= SECONDS.hour;
+
+        const minutes = Math.floor(remaining / SECONDS.minute);
+        remaining %= SECONDS.minute;
+
+        const seconds = remaining;
+
+        let parts = [];
+        if (years > 0) parts.push(`${years}y`);
+        if (days > 0) parts.push(`${days}d`);
+        if (hours > 0) parts.push(`${hours}h`);
+        if (minutes > 0) parts.push(`${minutes}m`);
+        parts.push(`${seconds}s`);
+
+        document.getElementById('reverse-display').innerHTML = "Readable Time: " + parts.join(" ");
+    }
+
+    function resetForm() {
+        location.reload();
+    }
+</script>
+
+</body>
+</html>
